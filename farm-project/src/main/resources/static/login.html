@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Вход — Зелёный горизонт</title>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <main class="login-page">
+    <section class="login-art">
+      <div class="brand"><span class="brand-mark">🌿</span> Зелёный горизонт</div>
+      <div>
+        <span class="eyebrow" style="color:#bdd3b4">УПРАВЛЕНИЕ ХОЗЯЙСТВОМ</span>
+        <h1>Земля любит заботу и точность.</h1>
+        <p>Все участки, культуры и команда хозяйства — в одном спокойном и понятном пространстве.</p>
+      </div>
+      <small style="color:#abc2ae">Информационная система фермерского хозяйства</small>
+    </section>
+    <section class="login-form-side">
+      <form class="login-card" id="login">
+        <span class="eyebrow">С возвращением</span>
+        <h2>Вход в систему</h2>
+        <p class="subtitle">Введите данные вашей учётной записи</p>
+        <div id="error"></div>
+        <label>Логин<input name="username" autocomplete="username" required autofocus placeholder="Ваш логин"></label>
+        <label>Пароль<input name="password" type="password" autocomplete="current-password" required placeholder="Ваш пароль"></label>
+        <button class="button" type="submit">Войти в систему&nbsp; →</button>
+        <p class="hint">Для входа используйте учётные данные, предоставленные администратором хозяйства.</p>
+      </form>
+    </section>
+  </main>
+  <script src="/js/app.js"></script>
+  <script>
+    if (token()) location.href = '/dashboard';
+    document.querySelector('#login').addEventListener('submit', async event => {
+      event.preventDefault();
+      const data = Object.fromEntries(new FormData(event.target));
+      try {
+        const result = await api('/auth/login', {method: 'POST', body: JSON.stringify(data)});
+        localStorage.setItem('farmToken', result.token);
+        localStorage.setItem('farmUser', JSON.stringify(result.user));
+        location.href = '/dashboard';
+      } catch (error) {
+        document.querySelector('#error').innerHTML =
+          `<div class="alert">${escapeHtml(error.message)}</div>`;
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Обзор — Зелёный горизонт</title><link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<div id="app"></div>
+<script src="/js/app.js"></script>
+<script>
+if (guard()) {
+  document.querySelector('#app').innerHTML = shell('Обзор');
+  document.querySelector('#content').innerHTML = `
+    <div class="heading"><div><span class="eyebrow">ПАНЕЛЬ ХОЗЯЙСТВА</span>
+      <h1>Добро пожаловать, ${escapeHtml(currentUser().fullName.split(' ')[0])}</h1>
+      <p class="subtitle">Сводная картина по земельному банку хозяйства.</p>
+    </div><a class="button" href="/fields">Открыть участки&nbsp; →</a></div>
+    <div class="grid">
+      <article class="card"><div class="metric-label">Всего участков</div><div class="metric-value" id="count">—</div><div class="metric-note">в земельном банке</div></article>
+      <article class="card"><div class="metric-label">Общая площадь</div><div class="metric-value" id="area">—</div><div class="metric-note">гектаров земли</div></article>
+      <article class="card"><div class="metric-label">В обработке</div><div class="metric-value" id="active">—</div><div class="metric-note">активные участки</div></article>
+      <article class="card"><div class="metric-label">Под паром</div><div class="metric-value" id="fallow">—</div><div class="metric-note">для восстановления почвы</div></article>
+      <article class="card"><div class="metric-label">Пользователей</div><div class="metric-value" id="users">—</div><div class="metric-note">учётные записи хозяйства</div></article>
+      <article class="card"><div class="metric-label">Средняя урожайность</div><div class="metric-value" id="yield">—</div><div class="metric-note">центнеров с гектара</div></article>
+    </div>
+    <section class="panel"><div class="heading"><div><h2>Состояние участков</h2><p class="subtitle">Распределение земель по текущему статусу</p></div></div><div id="statusChart" class="chart-bars"></div></section>
+    <section class="panel"><div class="heading"><div><h2>Культуры</h2><p class="subtitle">Количество участков по выращиваемым культурам</p></div></div><div id="cropChart" class="chart-bars"></div></section>
+    <section class="panel"><div class="heading"><div><h2>Последние участки</h2><p class="subtitle">Актуальные записи хозяйства</p></div><a class="button secondary" href="/fields">Все участки</a></div>
+      <div class="table-wrap"><table><thead><tr><th>Название</th><th>Расположение</th><th>Площадь</th><th>Культура</th><th>Статус</th><th>Ответственный</th></tr></thead><tbody id="recent"></tbody></table></div>
+    </section>`;
+  api('/fields/stats').then(stats => {
+    document.querySelector('#count').textContent = stats.fieldCount;
+    document.querySelector('#area').textContent = Number(stats.totalArea).toLocaleString('ru-RU');
+    document.querySelector('#active').textContent = stats.activeCount;
+    document.querySelector('#fallow').textContent = stats.fallowCount;
+    document.querySelector('#users').textContent = stats.userCount;
+    document.querySelector('#yield').textContent = stats.averageYield == null
+      ? '—' : `${Number(stats.averageYield).toLocaleString('ru-RU')} ц/га`;
+    const labels = {ACTIVE:'В обработке',PREPARATION:'Подготовка',FALLOW:'Под паром',HARVESTED:'Убран'};
+    const cropLabels = {WHEAT:'Пшеница',BARLEY:'Ячмень',CORN:'Кукуруза',SUNFLOWER:'Подсолнечник',SOY:'Соя',POTATO:'Картофель',OTHER:'Другое'};
+    renderSvgChart('#statusChart',stats.byStatus,labels,'#4c8053','Распределение участков по статусам');
+    renderSvgChart('#cropChart',stats.byCrop,cropLabels,'#76945e','Распределение участков по культурам');
+  }).catch(error => notify(error.message));
+  api('/fields?size=5&sort=name').then(page => fieldTable(page.content,'#recent')).catch(error => notify(error.message));
+}
+function renderSvgChart(target, data, labels, color, title) {
+  const namespace = 'http://www.w3.org/2000/svg';
+  const entries = Object.entries(labels);
+  const width = 640, rowHeight = 30, height = entries.length * rowHeight + 8;
+  const maximum = Math.max(1, ...Object.values(data));
+  const svg = document.createElementNS(namespace, 'svg');
+  svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+  svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', title);
+  entries.forEach(([key, label], index) => {
+    const y = index * rowHeight + 19, value = data[key] || 0;
+    const name = document.createElementNS(namespace, 'text');
+    name.setAttribute('x', '0'); name.setAttribute('y', String(y)); name.setAttribute('class', 'chart-label');
+    name.textContent = label; svg.append(name);
+    const track = document.createElementNS(namespace, 'rect');
+    track.setAttribute('x', '150'); track.setAttribute('y', String(y - 12));
+    track.setAttribute('width', '440'); track.setAttribute('height', '16');
+    track.setAttribute('rx', '8'); track.setAttribute('fill', '#eef1e9'); svg.append(track);
+    const bar = document.createElementNS(namespace, 'rect');
+    bar.setAttribute('x', '150'); bar.setAttribute('y', String(y - 12));
+    bar.setAttribute('width', String(440 * value / maximum)); bar.setAttribute('height', '16');
+    bar.setAttribute('rx', '8'); bar.setAttribute('fill', color); svg.append(bar);
+    const count = document.createElementNS(namespace, 'text');
+    count.setAttribute('x', String(Math.min(605, 158 + 440 * value / maximum)));
+    count.setAttribute('y', String(y)); count.setAttribute('class', 'chart-value');
+    count.textContent = String(value); svg.append(count);
+  });
+  document.querySelector(target).replaceChildren(svg);
+}
+</script>
+</body>
+</html>
